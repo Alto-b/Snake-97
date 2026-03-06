@@ -1,0 +1,14 @@
+{
+    "name": "snake-97",
+    "version": "1.0.0",
+    "description": "Classic Snake game",
+    "main": "app.js",
+    "scripts": {
+        "dev": "zeus dev",
+        "build": "zeus build"
+    },
+    "dependencies": {},
+    "devDependencies": {
+        "@zeppos/zeus-cli": "^1.8.2"
+    }
+}

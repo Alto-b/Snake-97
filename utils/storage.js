@@ -35,6 +35,12 @@ export function loadData() {
     }
     return {
         highScore: 0,
-        vibration: true
+        vibration: true,
+        wallMode: 'wrap',
+        snakeColor: 0x00FF00,
+        gamesPlayed: 0,
+        totalFoodEaten: 0,
+        longestSnake: 0,
+        bestStreak: 0
     }
 }

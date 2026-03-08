@@ -1,5 +1,4 @@
 import { createWidget, widget, prop, deleteWidget, align, text_style, event, setStatusBarVisible } from '@zos/ui'
-import { getDeviceInfo } from '@zos/device'
 import { Vibrator } from '@zos/sensor'
 import { onGesture, GESTURE_UP, GESTURE_DOWN, GESTURE_LEFT, GESTURE_RIGHT } from '@zos/interaction'
 import { replace, setSwipeBack } from '@zos/router'
@@ -14,10 +13,8 @@ const INITIAL_SPEED = 120 // ms Start faster
 
 // Colors
 const COLOR_BG = 0x000000
-const COLOR_SNAKE = 0x00FF00
 const COLOR_FOOD = 0xFF0000
 const COLOR_TEXT = 0xFFFFFF
-const COLOR_PARTICLE = 0xFFFF00
 
 Page({
     state: {
@@ -26,7 +23,15 @@ Page({
         nextDirection: 'RIGHT',
         food: null,
         score: 0,
+        foodEatenThisGame: 0,
+        maxSnakeLength: 3,
         highScore: 0,
+        gamesPlayed: 0,
+        totalFoodEaten: 0,
+        longestSnake: 0,
+        bestStreak: 0,
+        wallMode: 'wrap',
+        snakeColor: 0x00FF00,
         vibrationEnabled: true,
         gameOver: false,
         paused: false,
@@ -43,6 +48,12 @@ Page({
     onInit() {
         const saved = loadData()
         this.state.highScore = saved.highScore || 0
+        this.state.gamesPlayed = saved.gamesPlayed || 0
+        this.state.totalFoodEaten = saved.totalFoodEaten || 0
+        this.state.longestSnake = saved.longestSnake || 0
+        this.state.bestStreak = saved.bestStreak || 0
+        this.state.wallMode = saved.wallMode || 'wrap'
+        this.state.snakeColor = saved.snakeColor || 0x00FF00
         this.state.vibrationEnabled = saved.vibration !== false
 
         try {
@@ -320,7 +331,7 @@ Page({
                 y: seg.y * GRID_SIZE,
                 w: GRID_SIZE - 2,
                 h: GRID_SIZE - 2,
-                color: COLOR_SNAKE,
+                color: this.state.snakeColor,
                 radius: 4
             })
             this.state.snakeWidgets.push(w)
@@ -342,10 +353,17 @@ Page({
         if (this.state.direction === 'LEFT') nx--
         if (this.state.direction === 'RIGHT') nx++
 
-        if (nx < 0) nx = COLS - 1
-        if (nx >= COLS) nx = 0
-        if (ny < 0) ny = ROWS - 1
-        if (ny >= ROWS) ny = 0
+        if (this.state.wallMode === 'solid') {
+            if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+                this.gameOver()
+                return
+            }
+        } else {
+            if (nx < 0) nx = COLS - 1
+            if (nx >= COLS) nx = 0
+            if (ny < 0) ny = ROWS - 1
+            if (ny >= ROWS) ny = 0
+        }
 
         if (this.state.snake.some(s => s.x === nx && s.y === ny)) {
             this.gameOver()
@@ -358,6 +376,8 @@ Page({
         if (nx === this.state.food.x && ny === this.state.food.y) {
             console.log('--- ATE FOOD ---')
             this.state.score += 10
+            this.state.foodEatenThisGame++
+            this.state.maxSnakeLength = Math.max(this.state.maxSnakeLength, this.state.snake.length)
             this.updateScore()
 
             // Speed up check
@@ -384,7 +404,7 @@ Page({
             y: ny * GRID_SIZE,
             w: GRID_SIZE - 2,
             h: GRID_SIZE - 2,
-            color: COLOR_SNAKE,
+            color: this.state.snakeColor,
             radius: 4
         })
         this.state.snakeWidgets.unshift(headW)
@@ -403,10 +423,24 @@ Page({
         this.state.gameOver = true
         this.stopGameLoop()
 
+        this.state.gamesPlayed++
+        this.state.totalFoodEaten += this.state.foodEatenThisGame
+        this.state.longestSnake = Math.max(this.state.longestSnake, this.state.maxSnakeLength)
+        this.state.bestStreak = Math.max(this.state.bestStreak, this.state.foodEatenThisGame)
         if (this.state.score > this.state.highScore) {
             this.state.highScore = this.state.score
-            saveData({ highScore: this.state.highScore, vibration: this.state.vibrationEnabled })
         }
+
+        saveData({
+            highScore: this.state.highScore,
+            vibration: this.state.vibrationEnabled,
+            wallMode: this.state.wallMode,
+            snakeColor: this.state.snakeColor,
+            gamesPlayed: this.state.gamesPlayed,
+            totalFoodEaten: this.state.totalFoodEaten,
+            longestSnake: this.state.longestSnake,
+            bestStreak: this.state.bestStreak
+        })
 
         createWidget(widget.TEXT, {
             x: 0,
